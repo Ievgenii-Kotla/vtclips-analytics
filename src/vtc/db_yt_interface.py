@@ -1212,6 +1212,7 @@ class PlaylistItems:
         self.cooldown_period = cooldown_period
         self.only_talents = only_talents
         self.playlist_404_counter: int = 0
+        self.key_error_counter: int = 0
         # data for saving
         self.playlist_items_request_id: int | None = None
         self.playlist_qty: int | None = None
@@ -1240,6 +1241,7 @@ class PlaylistItems:
 
     def _do_request_and_save(self):
         wait_seconds: int = 60
+        key_error_limit: int = 5
         try:
             if not self.playlist_id:
                 if not self._set_playlist_id():
@@ -1287,6 +1289,17 @@ class PlaylistItems:
                 logger.error(err)
                 time.sleep(wait_seconds)
                 return True
+        except KeyError:
+            self.key_error_counter += 1
+            if self.key_error_counter < key_error_limit:
+                logger.warning(f"KeyError {self.key_error_counter}/{key_error_limit}: "
+                               f"{self.playlist_id}. Retry in {wait_seconds} seconds.")
+                time.sleep(wait_seconds)
+                return True
+            else:
+                logger.error(f"KeyError {self.key_error_counter}/{key_error_limit}: "
+                               f"{self.playlist_id}. Retry in {wait_seconds} seconds.")
+                raise
         except httplib2.error.ServerNotFoundError as e:
             logger.warning(f"Could not reach YT server (playlist items request). Retry in {wait_seconds} seconds.")
             logger.info(f"{e}")
