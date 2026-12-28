@@ -1,0 +1,32 @@
+name: vtc-test
+
+services:
+  postgres-test:
+    image: postgres:17.6-trixie
+    environment:
+      POSTGRES_DB: test_vtc_v0.3
+      POSTGRES_USER: vtc_test
+      POSTGRES_PASSWORD: disposable-test-only
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  migrate-test-db:
+    build:
+      context: .
+      dockerfile: Dockerfile-vtc
+    entrypoint: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql://vtc_test:disposable-test-only@postgres-test:5432/test_vtc_v0.3
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    restart: "no"
+
+networks:
+  default:
+    internal: true
