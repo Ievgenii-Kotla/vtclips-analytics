@@ -433,7 +433,9 @@ SELECT * FROM youtube_video;
                 datetime.datetime(2024, 12, 20, 0, 0, 0, tzinfo=datetime.timezone.utc),  # added_at
                 None,
                 "Kronii Laughing so Hard at Her Own Flower Building in Minecraft [Kaela/Kronii]",
-                'this key-value pair is added separately in the code'
+                'this key-value pair is added separately in the code',
+                None,  # info_fully_updated_at
+                None,  # video_available
             ),
             (
                 "IwhkBhUH0lc",  # youtube_video_id
@@ -461,7 +463,9 @@ SELECT * FROM youtube_video;
                 datetime.datetime(2024, 12, 20, 0, 0, 0, tzinfo=datetime.timezone.utc),  # added_at
                 None,
                 "Ame and Ina Can't Stop Teasing Kronii~ (Hololive)",
-                'this key-value pair is added separately in the code'
+                'this key-value pair is added separately in the code',
+                None,  # info_fully_updated_at
+                None,  # video_available
             )
         ]
         self.assertEqual(expected, actual)
@@ -573,7 +577,7 @@ class TestPrepareAPI(unittest.TestCase):
         }
         with open(filepath, "w", encoding="utf-8") as file:
             json.dump(file_content, file)
-        with patch.dict(os.environ, {'API_keys': 'key0,key1,key2'}), \
+        with patch.dict(os.environ, {'API_KEYS': 'key0,key1,key2'}), \
             patch.object(PrepareAPI,
                          "current_time_utc",
                          return_value=datetime.datetime.fromisoformat("2024-01-01T07:00:00+00:00")), \
@@ -589,7 +593,7 @@ class TestPrepareAPI(unittest.TestCase):
             "API_key1": "key1",
             "API_key2": "key777"
         }
-        with patch.dict(os.environ, {'API_keys': 'key0,key1,key777'}):
+        with patch.dict(os.environ, {'API_KEYS': 'key0,key1,key777'}):
             actual = self.instance.load_api_keys()
         self.assertEqual(expected, actual)
 
@@ -776,7 +780,7 @@ class TestPrepareAPI(unittest.TestCase):
         with open(self.instance.filepath, "w", encoding="utf-8") as file:
             json.dump({"API_key0": 9999}, file)
         with ExitStack() as stack:
-            stack.enter_context(patch.dict(os.environ, {'API_keys': 'key0,key1,key2'}))
+            stack.enter_context(patch.dict(os.environ, {'API_KEYS': 'key0,key1,key2'}))
             stack.enter_context(patch.object(db_yt_interface, 'randint', side_effect=[55, 31, 78]))
             stack.enter_context(patch.object(
                 PrepareAPI,
@@ -797,7 +801,7 @@ class TestPrepareAPI(unittest.TestCase):
         with open(self.instance.filepath, "w", encoding="utf-8") as file:
             json.dump({"API_key0": 9999}, file)
         with ExitStack() as stack:
-            stack.enter_context(patch.dict(os.environ, {'API_keys': 'key0,key1,key2'}))
+            stack.enter_context(patch.dict(os.environ, {'API_KEYS': 'key0,key1,key2'}))
             stack.enter_context(patch.object(db_yt_interface, 'randint', side_effect=[55, 31, 78]))
             stack.enter_context(patch.object(
                 PrepareAPI,
@@ -823,7 +827,7 @@ class TestPrepareAPI(unittest.TestCase):
         with open(self.instance.filepath, "w", encoding="utf-8") as file:
             json.dump({"API_key0": 9999}, file)
         with ExitStack() as stack:
-            stack.enter_context(patch.dict(os.environ, {'API_keys': 'key0,key1,key2'}))
+            stack.enter_context(patch.dict(os.environ, {'API_KEYS': 'key0,key1,key2'}))
             stack.enter_context(patch.object(db_yt_interface, 'randint', side_effect=[55, 31, 78]))
             stack.enter_context(patch.object(
                 PrepareAPI,
