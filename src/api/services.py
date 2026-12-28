@@ -191,9 +191,9 @@ def about():
     4. A few filters are applied to the counted keywords:
     <ul style="list-style: disc; padding-left: 40px;">
       <li>Keyword-matches that repeat across many consecutive videos of the same channel are removed.<br>
-              This reduces false positives from channels that have a link or block of links that repeats across many videos.<br>
-              (video descriptions that mention only 1 talent are left untouched)</li>
-      <li>for each video-talent pair a score is calculated based on weights assigned to different keywords. For exampl, high-confidence keywords like IDs score higher than low-confidence keywords, keywords in titles generally score higher than keywords in descriptions. Video-talent pairs with low total score are removed.</li> 
+              This reduces false positives from channels that have text blocks copy-pasted across many videos. Like, totally unrelated videos having a block with Hololive names to make their video more likely to appear in search results. This also improves accuracy for videos from clippers that link the same set of HoloEn talents in every video.<br>
+              This particular filter is disabled if it would filter out keywords that are related to a single talent only. This is done because channels that post videos mostly about a single talent might have this patter occurring often. Unfortunately this also introduces back an issue: links to outro music, for example, are treated as legitimate keywords.  </li>
+      <li>for each video-talent pair a score is calculated based on weights assigned to different keywords. For exampl, high-confidence keywords like ids score higher than low-confidence keywords, keywords in titles generally score higher than keywords in descriptions. Video-talent pairs with low total score are removed.</li> 
       <li>if a video has more than 3 talents mentioned: video-talent pairs with the score lower than the third pair are removed. If there are more than 3 video-talent pairs that are tied for the third place - they are also removed. To put it simply: videos are matched with no more than 3 talents per video, in some cases no more than 5.</li>
     </ul>
   </p>
@@ -210,6 +210,15 @@ def about():
     <li>Finding videos published by marked channels - every month.(~45% of the data data)</li>
     <li>Searching for links to YT videos published by the talents - every 3 months.(~5% of the data data)<br></li>
   </ul>
+</div>
+  Many things could be improved, of the top of my head:
+  <ul style="list-style: disc; padding-left: 40px;">
+    <li>Add ID and JP branches</li>
+    <li>Add more keywords, like collab names</li>
+    <li>Stronger text normalization before processing</li>
+    <li>Handle links to music videos better</li>
+  </ul>
+<div>
 </div>
     """
     return data
