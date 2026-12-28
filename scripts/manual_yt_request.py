@@ -3,6 +3,7 @@ from src.vtc import db_yt_interface
 from googleapiclient.discovery import build
 import json
 
+from src.vtc import vtc_exceptions
 
 def search():
     api_service = db_yt_interface.PrepareAPI(filepath='../state/api_quota_state.json')
@@ -25,8 +26,8 @@ def search():
 
 
 def channels_list():
-    api_service = db_yt_interface.PrepareAPI(filepath='../state/api_quota_state.json')
-    api_key = api_service.get_api_key(delay=False, purpose=db_yt_interface.PrepareAPI.SEARCH)
+    api_service = db_yt_interface.PrepareAPI(threshold=1, filepath='../state/api_quota_state.json')
+    api_key = api_service.get_api_key(delay=False, purpose=db_yt_interface.PrepareAPI.CHANNELS)
     youtube = build('youtube', 'v3', developerKey=api_key)
     response = youtube.channels().list(
         part='brandingSettings,content'
@@ -41,7 +42,7 @@ def channels_list():
 
 def videos_list():
     api_service = db_yt_interface.PrepareAPI(filepath='../state/api_quota_state.json')
-    api_key = api_service.get_api_key(delay=False, purpose=db_yt_interface.PrepareAPI.SEARCH)
+    api_key = api_service.get_api_key(threshold=1, delay=False, purpose=db_yt_interface.PrepareAPI.VIDEO_LIST)
     youtube = build('youtube', 'v3', developerKey=api_key)
     response = youtube.videos().list(
         part='contentDetails,id,liveStreamingDetails,localizations,paidProductPlacementDetails,player,'
@@ -83,7 +84,7 @@ def playlist_items():
     # bugged azki one: UU0TXe_LYZ4scaW2XMyi5_kw
     #  next page token for it: EAAaHlBUOkNHUWlFRGhCTWpCQ1FUSkdPVU0xTmpNMU9UVQ
     api_service = db_yt_interface.PrepareAPI(filepath='../state/api_quota_state.json')
-    api_key = api_service.get_api_key(delay=False, purpose=db_yt_interface.PrepareAPI.SEARCH)
+    api_key = api_service.get_api_key(threshold=1, delay=False, purpose=db_yt_interface.PrepareAPI.PLAYLIST_ITEMS)
     youtube = build('youtube', 'v3', developerKey=api_key)
     response = youtube.playlistItems().list(
         part='snippet,status,id,contentDetails',
