@@ -7,8 +7,8 @@ import time
 
 from psycopg2 import pool
 
-import db_yt_interface, vtc_logging, data_prep
-from vtc_exceptions import NoQuotaError
+from src.vtc import data_prep, db_yt_interface, vtc_logging
+from src.vtc.vtc_exceptions import NoQuotaError
 
 logger = logging.getLogger(__name__)
 

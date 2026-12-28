@@ -21,7 +21,7 @@ from googleapiclient.discovery import build, HttpError
 from psycopg2 import errors, DatabaseError
 from psycopg2.extras import execute_values, execute_batch
 
-from vtc_exceptions import NoQuotaError, VerificationError, EmptyQueueError
+from src.vtc.vtc_exceptions import NoQuotaError, VerificationError, EmptyQueueError
 
 # create the logger
 logger = logging.getLogger(__name__)

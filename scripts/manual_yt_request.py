@@ -6,7 +6,7 @@ import json
 from src.vtc import vtc_exceptions
 
 def search():
-    api_service = db_yt_interface.PrepareAPI(filepath='../state/api_quota_state.json')
+    api_service = db_yt_interface.PrepareAPI()
     api_key = api_service.get_api_key(delay=False, purpose=db_yt_interface.PrepareAPI.SEARCH)
     youtube = build('youtube', 'v3', developerKey=api_key)
     response = youtube.search().list(
@@ -26,7 +26,7 @@ def search():
 
 
 def channels_list():
-    api_service = db_yt_interface.PrepareAPI(threshold=1, filepath='../state/api_quota_state.json')
+    api_service = db_yt_interface.PrepareAPI(threshold=1)
     api_key = api_service.get_api_key(delay=False, purpose=db_yt_interface.PrepareAPI.CHANNELS)
     youtube = build('youtube', 'v3', developerKey=api_key)
     response = youtube.channels().list(
@@ -41,7 +41,7 @@ def channels_list():
 
 
 def videos_list():
-    api_service = db_yt_interface.PrepareAPI(filepath='../state/api_quota_state.json')
+    api_service = db_yt_interface.PrepareAPI()
     api_key = api_service.get_api_key(threshold=1, delay=False, purpose=db_yt_interface.PrepareAPI.VIDEO_LIST)
     youtube = build('youtube', 'v3', developerKey=api_key)
     response = youtube.videos().list(
@@ -58,7 +58,7 @@ def videos_list():
 
 
 def search_channel_videos():
-    api_service = db_yt_interface.PrepareAPI(filepath='../state/api_quota_state.json')
+    api_service = db_yt_interface.PrepareAPI()
     api_key = api_service.get_api_key(delay=False, purpose=db_yt_interface.PrepareAPI.SEARCH)
     youtube = build('youtube', 'v3', developerKey=api_key)
     response = youtube.search().list(
@@ -83,7 +83,7 @@ def playlist_items():
     # Nerrev example playlist ID: UUUY4NGgaom5tDxhe4b1YX0g
     # bugged azki one: UU0TXe_LYZ4scaW2XMyi5_kw
     #  next page token for it: EAAaHlBUOkNHUWlFRGhCTWpCQ1FUSkdPVU0xTmpNMU9UVQ
-    api_service = db_yt_interface.PrepareAPI(filepath='../state/api_quota_state.json')
+    api_service = db_yt_interface.PrepareAPI()
     api_key = api_service.get_api_key(threshold=1, delay=False, purpose=db_yt_interface.PrepareAPI.PLAYLIST_ITEMS)
     youtube = build('youtube', 'v3', developerKey=api_key)
     response = youtube.playlistItems().list(
@@ -99,7 +99,7 @@ def playlist_items():
 
 
 def channels():
-    api_service = db_yt_interface.PrepareAPI(filepath='../state/api_quota_state.json')
+    api_service = db_yt_interface.PrepareAPI()
     api_key = api_service.get_api_key(delay=False, purpose=db_yt_interface.PrepareAPI.CHANNELS)
     youtube = build('youtube', 'v3', developerKey=api_key)
     response = youtube.channels().list(

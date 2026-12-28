@@ -36,7 +36,7 @@ def process(batch):
     save(response, ids)
 
 def request(ids):
-    api_service = db_yt_interface.PrepareAPI(filepath='../state/api_quota_state.json')
+    api_service = db_yt_interface.PrepareAPI()
     api_key = api_service.get_api_key(threshold=1, delay=False, purpose=db_yt_interface.PrepareAPI.VIDEO_LIST)
     youtube = build('youtube', 'v3', developerKey=api_key)
     response = youtube.videos().list(

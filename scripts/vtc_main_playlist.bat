@@ -1,4 +1,5 @@
 REM @echo off
-call ..\.venv\Scripts\activate
-python ..\src\vtc\vtc_main.py playlist -r -1
+cd /d "%~dp0.." || exit /b 1
+call .venv\Scripts\activate || exit /b 1
+python -m src.vtc.vtc_main playlist -r -1
 cmd /k
