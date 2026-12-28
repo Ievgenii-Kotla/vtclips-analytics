@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 from src.vtc import db_yt_interface
 from src.vtc.db_yt_interface import PrepareAPI
 from tests.fixtures import setup_test_db
-import db_helpers
+from tests import db_helpers
 
 load_dotenv("../.env.test")
 
