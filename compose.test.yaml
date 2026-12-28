@@ -21,11 +21,40 @@ services:
       dockerfile: Dockerfile-vtc
     entrypoint: ["alembic", "upgrade", "head"]
     environment:
-      DATABASE_URL: postgresql://vtc_test:disposable-test-only@postgres-test:5432/test_vtc_v0.3
+      DATABASE_URL: &test-database-url postgresql://vtc_test:disposable-test-only@postgres-test:5432/test_vtc_v0.3
     depends_on:
       postgres-test:
         condition: service_healthy
     restart: "no"
+
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile-vtc
+    depends_on:
+      migrate-test-db:
+        condition: service_completed_successfully
+    environment:
+      TEST_DATABASE_URL: *test-database-url
+      API_KEYS: key0,key1,key2
+    volumes:
+      - ./tests:/app/tests:ro
+    tmpfs:
+      - /app/logs:mode=1777
+      - /state
+    # Tests resolve ../state from /app and expect an existing quota file.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        cat > /state/test_api_quota_state.json <<'EOF'
+        {
+          "API_quotas": {"API_key0": {"purpose": "universal"}},
+          "last_reset_at": "2000-01-01T00:00:00+00:00",
+          "last_update_at": "2000-01-01T00:00:00+00:00"
+        }
+        EOF
+        exec python -B -m unittest discover -s tests -v
 
 networks:
   default:
