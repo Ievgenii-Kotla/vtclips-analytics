@@ -18,7 +18,6 @@ function clearCharts() {
 }
 
 function clearTabContent() {
-  document.getElementById('controls-area').innerHTML = '';
   clearCharts();
   document.getElementById('cards-area').innerHTML = '';
   document.getElementById('links-area').innerHTML = '';
@@ -29,8 +28,7 @@ function clearTabContent() {
 (function () {
   const ENDPOINTS = {
     header: '/api/header-info',
-    lastUpdate: '/api/last_update',
-    cards: '/api/tab/overview'
+    lastUpdate: '/api/last_update'
   };
 
   function tick(ms = 0) {
@@ -116,13 +114,10 @@ loadLastUpdateInfo();
 
 const pageSelector = document.getElementById('page-selector');
 const cardsArea = document.getElementById('cards-area');
-const linksArea = document.getElementById('links-area');
-let currentFetchController = null; // used to cancel slow fetches
+
+let currentFetchController = null;
 
 function showSkeletons(count = 3) {
-  clearCharts()
-  linksArea.innerHTML = '';
-  cardsArea.innerHTML = '';
   for (let i=0;i<count;i++) {
     const cardEl = document.createElement('article');
     cardEl.className = 'card bg-base-200 border border-base-200 p-4 shadow-sm transition-opacity fade';
@@ -143,66 +138,87 @@ function showSkeletons(count = 3) {
   }
 }
 
-async function renderCards(cardsData) {
-  cardsArea.innerHTML = '';
-  for (const card of cardsData) {
-    const cardEl = document.createElement('article');
-    cardEl.className = 'card bg-base-200 border border-base-200 p-2 shadow-sm';
-    cardEl.style.opacity = '0';
-    cardEl.innerHTML = `
-      <div class="relative">
-        <div id="chart-${card.id}" class="w-full" style="height:512px;"></div>
-        <div id="loader-${card.id}" class="absolute inset-0 flex items-center justify-center">
-          <div class="h-10 w-10 rounded-full skeleton"></div>
-        </div>
+async function renderCard(card, signal) {
+  const cardEl = document.createElement('article');
+  cardEl.className = 'card bg-base-200 border border-base-200 p-2 shadow-sm';
+  cardEl.style.opacity = '0';
+  cardEl.innerHTML = `
+    <div class="relative">
+      <div id="chart-${card.id}" class="w-full" style="height:512px;"></div>
+      <div id="loader-${card.id}" class="absolute inset-0 flex items-center justify-center">
+        <div class="h-10 w-10 rounded-full skeleton"></div>
       </div>
-    `;
-    cardsArea.appendChild(cardEl);
-    requestAnimationFrame(() => {
-      cardEl.style.opacity = '1';
-    });
+    </div>
+  `;
+  cardsArea.appendChild(cardEl);
+  requestAnimationFrame(() => {
+    cardEl.style.opacity = '1';
+  });
 
-    try {
-      await tick(10);
-      const chartDiv = document.getElementById(`chart-${card.id}`);
-      if (!chartDiv) continue;
-      let chart;
-      if (localStorage.getItem("theme") === "dark") {
-        chart = echarts.init(chartDiv, 'dark');
-        chart.setOption({ backgroundColor: getCSSVar('--b2') }, { notMerge: true });
-      } else {
-        chart = echarts.init(chartDiv);
-      }
-      charts[card.id] = chart;
-      const chartOption = chartBuilders[card.builder](card.data)
-      if (chartOption) {
-        chart.setOption(chartOption);
-      } else if (card.chartConfigEndpoint) {
-        const cfgRes = await fetch(card.chartConfigEndpoint);
-        const cfg = await cfgRes.json();
-        chart.setOption(cfg);
-      } else {
-        chart.showLoading();
-        chart.hideLoading();
-      }
-    } catch (e) {
-      console.warn('Chart init failed for card.id ', card.id, e);
-    } finally {
-      const loader = document.getElementById(`loader-${card.id}`);
-      if (loader) loader.style.display = 'none';
+  try {
+    await tick(10);
+    if (signal.aborted) return;
+    const chartDiv = cardEl.querySelector(`#chart-${card.id}`);
+    if (!chartDiv) return;
+    let chart;
+    if (localStorage.getItem("theme") === "dark") {
+      chart = echarts.init(chartDiv, 'dark');
+      chart.setOption({ backgroundColor: getCSSVar('--b2') }, { notMerge: true });
+    } else {
+      chart = echarts.init(chartDiv);
     }
-    window.chartWidth = Object.values(charts).find(c => c)?.getWidth() ?? 300;
+    charts[card.id] = chart;
+    chart.setOption(chartBuilders[card.builder](card.data));
+  } catch (e) {
+    console.warn('Chart init failed for card.id ', card.id, e);
+  } finally {
+    const loader = cardEl.querySelector(`#loader-${card.id}`);
+    if (loader) loader.style.display = 'none';
+  }
+  window.chartWidth = Object.values(charts).find(c => c)?.getWidth() ?? 300;
+}
+
+async function loadCharts(url, signal) {
+  const response = await fetch(url, {
+    headers: {Accept: 'application/x-ndjson'}, signal, cache: 'no-cache'
+  });
+  if (!response.ok) throw new Error('Chart request failed');
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = '';
+  let first = true;
+  while (!signal.aborted) {
+    const {value, done} = await reader.read();
+    if (done) {
+      if (first || pending.trim()) throw new Error('Incomplete chart stream');
+      return;
+    }
+    const lines = (pending + value).split('\n');
+    pending = lines.pop();
+    for (const line of lines) {
+      if (signal.aborted) return;
+      if (!line.trim()) continue;
+      const card = JSON.parse(line);
+      if (first) {
+        cardsArea.innerHTML = '';
+        first = false;
+      }
+      if (card.linksInfo) {
+        renderLinks(card.linksInfo);
+      } else {
+        await renderCard(card, signal);
+      }
+    }
   }
 }
 
 async function loadTab(tabId, talentName) {
-  if (currentFetchController) {
-    try { currentFetchController.abort(); } catch(e){}
-  }
+  currentFetchController?.abort();
   currentFetchController = new AbortController();
   const signal = currentFetchController.signal;
 
   clearTabContent();
+  if (tabId !== 'talent') document.getElementById('controls-area').innerHTML = '';
   try {
     if (tabId === 'about') {
       const res = await fetch('/api/about', {signal, cache: 'no-cache'});
@@ -219,7 +235,7 @@ async function loadTab(tabId, talentName) {
       return
     }
     showSkeletons(2);
-    if (tabId === 'talent') {
+    if (tabId === 'talent' && !document.getElementById('talent-selector')) {
       const res1 = await fetch('/api/talent_selector', {signal, cache: 'no-cache'});
       if (!res1.ok) throw new Error('selector fetch failed');
       const selectorData = await res1.json()
@@ -229,37 +245,32 @@ async function loadTab(tabId, talentName) {
             <option value="${opt.value}" data-color="${opt.color}">${opt.label}</option>`).join("")}
         </select>
       `;
+    }
+
+    let url = `/api/tab/${encodeURIComponent(tabId)}`;
+    if (tabId === 'talent') {
       const selector = document.getElementById('talent-selector');
-      if (selector.value === '') {
-        talentName = 'Calliope';
-      }
-      talentName = talentName.charAt(0).toUpperCase() + talentName.slice(1).toLowerCase();
+      const match = Array.from(selector.options).find(
+        option => option.value.toLowerCase() === talentName?.toLowerCase()
+      );
+      talentName = match?.value ?? 'Calliope';
       selector.value = talentName;
+      url += `?name=${encodeURIComponent(talentName)}`;
       window.history.replaceState({}, '', `/talent?name=${encodeURIComponent(talentName)}`);
       updateSelectorColor();
     }
 
-    const url = talentName == null
-      ? `/api/tab/${encodeURIComponent(tabId)}`
-      : `/api/tab/${encodeURIComponent(tabId)}?name=${encodeURIComponent(talentName)}`;
-    const res = await fetch(url, {signal, cache: 'no-cache'});
-    if (!res.ok) throw new Error('tab fetch failed');
-    const tabData = await res.json();
-    const cardsData = tabData.charts;
-    const linksInfo = tabData.linksInfo;
-
-    await renderCards(cardsData);
-    if (tabData?.linksInfo) {
-      await renderLinks(linksInfo);
-    }
+    await loadCharts(url, signal);
   } catch (err) {
-    if (err.name === 'AbortError') {
+    if (signal.aborted || err.name === 'AbortError') {
       return;
     }
     console.error('Load tab failed:', err);
-    cardsArea.innerHTML = `<div class="text-warning">Failed to load content.</div>`;
+    currentFetchController.abort();
+    if (!Object.keys(charts).length) cardsArea.innerHTML = '';
+    cardsArea.insertAdjacentHTML('beforeend', '<div class="text-warning">Failed to load content.</div>');
   } finally {
-    currentFetchController = null;
+    if (currentFetchController?.signal === signal) currentFetchController = null;
   }
 
 }
@@ -283,7 +294,6 @@ pageSelector.addEventListener('change', () => {
 document.addEventListener('DOMContentLoaded', loadCurrentPage);
 window.addEventListener('popstate', loadCurrentPage);
 
-// theme toggle listener
 document.getElementById("theme-toggle").addEventListener("change", (e) => {
   const theme = e.target.checked ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", theme);
@@ -291,22 +301,13 @@ document.getElementById("theme-toggle").addEventListener("change", (e) => {
   loadCurrentPage();
 });
 
-// selector listener
-document.getElementById('controls-area').addEventListener('change', async (event) => {
+document.getElementById('controls-area').addEventListener('change', (event) => {
   if (event.target.id === 'talent-selector') {
-    updateSelectorColor()
-    const selectedValue = event.target.value;
-    window.history.pushState({}, '', `/talent?name=${encodeURIComponent(selectedValue)}`);
-    showSkeletons(2);
-    const res = await fetch('/api/talent_charts_and_links/' + selectedValue, {cache: 'no-cache'});
-    const data = await res.json();
-    renderCards(data.charts);
-    renderLinks(data.linksInfo);
-    console.log('User selected:', selectedValue);
+    window.history.pushState({}, '', `/talent?name=${encodeURIComponent(event.target.value)}`);
+    loadCurrentPage();
   }
 });
 
-// resize listener
 let resizeTimer;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
@@ -315,20 +316,17 @@ window.addEventListener('resize', () => {
   }, 100);
 });
 
-// 'about the data' link listener
 document.getElementById('about-link').addEventListener('click', (e) => {
   e.preventDefault();
   window.history.pushState({}, '', `/about`);
   loadCurrentPage();
 });
 
-// 'message me' link listener
 document.getElementById('contact-link').addEventListener('click', (e) => {
   e.preventDefault();
   window.history.pushState({}, '', `/contact`);
   loadCurrentPage();
 });
 
-// expose some functions for debug in console
 window.__dashboard = { loadTab, loadHeader };
 })();

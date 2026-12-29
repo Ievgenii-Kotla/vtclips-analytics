@@ -57,47 +57,52 @@ def status():
     """
     )
 
-def charts(request: Request):
-    return templates.TemplateResponse("charts.html", {"request": request})
-
 def main(request: Request):
     return templates.TemplateResponse("main.html", {"request": request})
 
-def overview(conn):
-    charts = [
-        all_clips_daily(conn),
-        active_clippers_monthly(conn),
-        videos_per_talent_monthly(conn),
-        videos_group_share_monthly(conn),
-        cum_count_svideos_per_talent_daily(conn),
-        cum_count_dvideos_per_talent_daily(conn),
-        svideos_categorized(conn),
-    ]
-    tab_data = {"charts": charts}
-    return tab_data
+def overview(connection):
+    for build_chart in (
+        all_clips_daily,
+        active_clippers_monthly,
+        videos_per_talent_monthly,
+        videos_group_share_monthly,
+        cum_count_svideos_per_talent_daily,
+        cum_count_dvideos_per_talent_daily,
+        svideos_categorized,
+    ):
+        with connection() as conn:
+            chart = build_chart(conn)
+        yield chart
 
-def talent_tab(conn, talent_name:str):
-    if talent_name is None:
-        talent_name = 'Calliope'
-    selector_options = talent_selector(conn)  # add the option changing when accessing the page with a direct link
-    charts, channel_ids = talent_charts(conn, talent_name)
-    links_info = talent_dchannel_info(conn, channel_ids)
+def miscellaneous(connection):
+    with connection() as conn:
+        chart = clips_per_channel_distribution(conn)
+    yield chart
 
-    tab_data = {
-        "charts": charts,
-        "selector": selector_options,
-        "linksInfo": links_info
-    }
-    return tab_data
 
-def talent_charts_and_links(conn, talent_name:str):
-    charts, channel_ids = talent_charts(conn, talent_name)
-    links_info = talent_dchannel_info(conn, channel_ids)
-    data = {
-        "charts": charts,
-        "linksInfo": links_info
-    }
-    return data
+def talent_tab(connection, talent_name: str):
+    with connection() as conn:
+        talent_id = _name_to_id(conn, talent_name)
+
+    channel_ids = set()
+    for build_chart in (
+        svideos_single_talent_monthly,
+        mentions_one_talent_monthly,
+        mentions_one_talent_total,
+        mentions_one_talent_dedicated_total,
+        mentions_one_talent_monthly_top_by_total,
+        mentions_one_talent_monthly_top_by_lately,
+    ):
+        with connection() as conn:
+            chart, ids = build_chart(conn, talent_id=talent_id)
+        channel_ids.update(ids)
+        if chart:
+            yield chart
+
+    with connection() as conn:
+        links = talent_dchannel_info(conn, list(channel_ids))
+    yield {"linksInfo": links}
+
 
 def talent_selector(conn):
     """Return information needed to build the talent selector."""
@@ -118,22 +123,6 @@ def talent_selector(conn):
         "options": [{"value": row[0], "color": f"#{row[2]}", "label": f"{row[1]}"} for row in rows]
     }
     return selector
-
-def talent_charts(conn, talent_name: str = "Calliope"):
-    """Return information needed to build the charts."""
-    talent_id = _name_to_id(conn, talent_name)
-
-    charts_and_ids = [
-        svideos_single_talent_monthly(conn, talent_id=talent_id),
-        mentions_one_talent_monthly(conn, talent_id=talent_id),
-        mentions_one_talent_total(conn, talent_id=talent_id),
-        mentions_one_talent_dedicated_total(conn, talent_id=talent_id),
-        mentions_one_talent_monthly_top_by_total(conn, talent_id=talent_id),
-        mentions_one_talent_monthly_top_by_lately(conn, talent_id=talent_id),
-    ]
-    charts, channel_ids = zip(*charts_and_ids)
-    channel_ids = list(set().union(*channel_ids))
-    return charts, channel_ids
 
 def talent_dchannel_info(conn, ids):
     query = """
@@ -295,27 +284,6 @@ def last_update():
             if update_period >= unit_seconds:
                 value = update_period // unit_seconds
                 return f"Updated: {value} {unit_name}{'s' if value != 1 else ''} ago"
-
-def tab_3(conn):
-    charts = [
-        videos_per_talent_monthly(conn),
-    ]
-    tab_data = {"charts": charts}
-    return tab_data
-
-def who_clips_my_oshi(conn):
-    charts = [
-        videos_group_share_monthly(conn),
-    ]
-    tab_data = {"charts": charts}
-    return tab_data
-
-def miscellaneous(conn):
-    charts = [
-        clips_per_channel_distribution(conn),
-    ]
-    tab_data = {"charts": charts}
-    return tab_data
 
 def sample_chart():
   path = CHART_TEMPLATE_DIR / "sample_chart1.json"

@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Request, Depends
-from fastapi.responses import HTMLResponse
-from starlette.responses import PlainTextResponse, JSONResponse, HTMLResponse
-from fastapi.responses import Response
 import json
+from contextlib import contextmanager
 
+from fastapi import APIRouter, Request, Depends
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
 
 import src.api.services as svc
 from src.api.db import get_connection
@@ -35,29 +35,36 @@ def header_info():
 def header_info(conn=Depends(get_connection)):
     return svc.header_info(conn)
 
-@router.get("/api/tab/overview", response_class=JSONResponse)
-def overview(conn=Depends(get_connection)):
-    return svc.overview(conn)
+# FastAPI 0.115.13 closes yield dependencies before the response streams.
+chart_connection = contextmanager(get_connection)
 
-@router.get("/api/tab/talent", response_class=JSONResponse)
-def tab_2(name: str | None = None, conn=Depends(get_connection)):
-    return svc.talent_tab(conn, name)
+
+def stream_tab(records):
+    lines = (
+        json.dumps(jsonable_encoder(record), ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n"
+        for record in records
+    )
+    return StreamingResponse(lines, media_type="application/x-ndjson", headers={"X-Accel-Buffering": "no"})
+
+
+@router.get("/api/tab/overview", response_class=StreamingResponse)
+def overview():
+    return stream_tab(svc.overview(chart_connection))
+
+
+@router.get("/api/tab/talent", response_class=StreamingResponse)
+def talent(name: str = "Calliope"):
+    return stream_tab(svc.talent_tab(chart_connection, name))
+
+
+@router.get("/api/tab/misc", response_class=StreamingResponse)
+def miscellaneous():
+    return stream_tab(svc.miscellaneous(chart_connection))
+
 
 @router.get("/api/talent_selector", response_class=JSONResponse)
 def talent_selector(conn=Depends(get_connection)):
     return svc.talent_selector(conn)
-
-@router.get("/api/talent_charts/{talent_name}", response_class=JSONResponse)
-def talent_charts(talent_name: str, conn=Depends(get_connection)):
-    return svc.talent_charts(conn, talent_name)
-
-@router.get("/api/talent_charts_and_links/{talent_name}", response_class=JSONResponse)
-def talent_charts(talent_name: str, conn=Depends(get_connection)):
-    return svc.talent_charts_and_links(conn, talent_name)
-
-@router.get("/api/tab/misc", response_class=JSONResponse)
-def miscellaneous(conn=Depends(get_connection)):
-    return svc.miscellaneous(conn)
 
 @router.get("/api/last_update", response_class=PlainTextResponse)
 def last_update():
