@@ -114,22 +114,10 @@ async function loadLastUpdateInfo() {
 }
 loadLastUpdateInfo();
 
-const tabsWrapper = document.getElementById('tabs-wrapper');
+const pageSelector = document.getElementById('page-selector');
 const cardsArea = document.getElementById('cards-area');
 const linksArea = document.getElementById('links-area');
-let currentTab = 'overview';
 let currentFetchController = null; // used to cancel slow fetches
-
-function setActiveTab(buttonEl) {
-  const buttons = tabsWrapper.querySelectorAll('[data-tab]');
-  if (!buttonEl) {
-    buttons.forEach(b => b.classList.remove('tab-active'));
-    currentTab = null;
-    return;
-  }
-  buttons.forEach(b => b.classList.toggle('tab-active', b === buttonEl));
-  currentTab = buttonEl.getAttribute('data-tab');
-}
 
 function showSkeletons(count = 3) {
   clearCharts()
@@ -236,7 +224,7 @@ async function loadTab(tabId, talentName) {
       if (!res1.ok) throw new Error('selector fetch failed');
       const selectorData = await res1.json()
       document.getElementById('controls-area').innerHTML = `
-        <select class="select select-bordered w-full text-center text-lg font-semibold" style="padding-left: 2.4rem"  id="talent-selector">
+        <select class="select select-bordered w-full text-center text-lg font-semibold" style="padding-left: 2.4rem" id="talent-selector" aria-label="Talent">
           ${selectorData.options.map(opt => `
             <option value="${opt.value}" data-color="${opt.color}">${opt.label}</option>`).join("")}
         </select>
@@ -276,50 +264,31 @@ async function loadTab(tabId, talentName) {
 
 }
 
-// tab click listener
-tabsWrapper.addEventListener('click', (ev) => {
-  const btn = ev.target.closest('[data-tab]');
-  if (!btn) return;
-  const tabId = btn.getAttribute('data-tab');
-  if (!tabId || tabId === currentTab) return;
-  const query = tabId === 'talent' ? '?name=Calliope' : '';
-  window.history.pushState({}, '', `/${encodeURIComponent(tabId)}${query}`);
-  setActiveTab(btn);
-  loadTab(tabId, 'Calliope');
+function loadCurrentPage() {
+  const {tabId, talentName} = parsePath(window.location.pathname, window.location.search);
+  pageSelector.value = tabId;
+  if (pageSelector.selectedIndex === -1) {
+    pageSelector.value = 'overview';
+    window.history.replaceState({}, '', '/overview');
+  }
+  return loadTab(pageSelector.value, pageSelector.value === 'talent' ? talentName : null);
+}
+
+pageSelector.addEventListener('change', () => {
+  const query = pageSelector.value === 'talent' ? '?name=Calliope' : '';
+  window.history.pushState({}, '', '/' + pageSelector.value + query);
+  loadCurrentPage();
 });
 
-// direct URL listener
-document.addEventListener('DOMContentLoaded', async () => {
-  const {tabId, talentName, params} = parsePath(window.location.pathname, window.location.search)
-  const tabs = ["overview", "talent", "about", "contact"];
-  const isTab = tabs.includes(tabId);
-  const btn = tabsWrapper.querySelector(`[data-tab="${tabId}"]`);
-  if (isTab) {
-    setActiveTab(btn);
-    await loadTab(tabId, talentName);
-  } else {
-    window.history.replaceState({}, '', '/overview');
-    const defaultBtn = tabsWrapper.querySelector(`[data-tab="overview"]`);
-    setActiveTab(defaultBtn);
-    loadTab('overview');
-  }
-});
+document.addEventListener('DOMContentLoaded', loadCurrentPage);
+window.addEventListener('popstate', loadCurrentPage);
 
 // theme toggle listener
 document.getElementById("theme-toggle").addEventListener("change", (e) => {
-  const {tabId, talentName, params} = parsePath(window.location.pathname, window.location.search)
   const theme = e.target.checked ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", theme);
   localStorage.setItem("theme", theme);
-  window.__dashboard.loadTab(tabId, talentName);
-});
-
-// history navigation listener
-window.addEventListener('popstate', () => {
-  const {tabId, talentName, params} = parsePath(window.location.pathname, window.location.search)
-  const btn = tabsWrapper.querySelector(`[data-tab="${tabId}"]`);
-  setActiveTab(btn)
-  loadTab(tabId, talentName);
+  loadCurrentPage();
 });
 
 // selector listener
@@ -349,19 +318,15 @@ window.addEventListener('resize', () => {
 // 'about the data' link listener
 document.getElementById('about-link').addEventListener('click', (e) => {
   e.preventDefault();
-  setActiveTab();
-  clearTabContent();
-  loadTab('about');
   window.history.pushState({}, '', `/about`);
+  loadCurrentPage();
 });
 
 // 'message me' link listener
 document.getElementById('contact-link').addEventListener('click', (e) => {
   e.preventDefault();
-  setActiveTab();
-  clearTabContent();
-  loadTab('contact');
   window.history.pushState({}, '', `/contact`);
+  loadCurrentPage();
 });
 
 // expose some functions for debug in console

@@ -61,13 +61,14 @@
       </div>
     </div>
 
-    <div id="tabs-wrapper" class="sticky top-0 z-40 bg-base-100 py-2 -mx-4 px-4 border-b border-base-200">
-      <div role="tablist" class="tabs tabs-boxed">
-        <button class="tab" data-tab="overview">Overview</button>
-        <button class="tab" data-tab="talent">Talent</button>
-       <!--<button class="tab" data-tab="misc">misc</button>-->
-      </div>
-    </div>
+    <nav aria-label="Dashboard" class="sticky top-0 z-40 bg-base-100 py-2 -mx-4 px-4 border-b border-base-200">
+      <select id="page-selector" aria-label="Page" class="select select-bordered w-full bg-base-200 text-center text-lg font-semibold" style="padding-left: 2.4rem">
+        <option value="overview">Overview</option>
+        <option value="talent">Talent</option>
+        <option value="about" hidden disabled>About the data</option>
+        <option value="contact" hidden disabled>Leave a message</option>
+      </select>
+    </nav>
 
     <main id="main-content" class="space-y-4">
       <div id="controls-area" class="space-y-4">
